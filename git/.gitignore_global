@@ -1,0 +1,58 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+
+# Editors
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm
+.eslintcache
+.node_repl_history
+*.tgz
+.yarn-integrity
+/dist/
+.next/
+
+# Logs / runtime
+logs/
+*.log
+pids/
+*.pid
+*.seed
+*.pid.lock
+lib-cov
+# Anchored to repo root: unanchored coverage/ matches by basename at any depth
+# and hides tracked source dirs named coverage from git and ripgrep.
+/coverage/
+.nyc_output
+.lock-wscript
+build/Release
+
+# Environment
+.env
+.env.local
+.env.*.local
+**/.claude/settings.local.json
+**/.claude/.cc-writes/

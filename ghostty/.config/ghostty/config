@@ -1,0 +1,18 @@
+font-family = "CaskaydiaCove Nerd Font Mono"
+font-size = 19
+font-thicken = true
+window-padding-x = 20
+window-padding-y = 10
+theme = Catppuccin Mocha
+shell-integration = detect
+shell-integration-features = ssh-terminfo,ssh-env
+mouse-hide-while-typing = true
+macos-titlebar-style = hidden
+macos-option-as-alt = left
+
+# Unambiguous CSI-u sequences for Shift+Enter / Alt+Shift+Enter in TUIs and tmux.
+keybind = shift+enter=csi:13;2u
+keybind = alt+shift+enter=csi:13;4u
+
+# Optional per-machine overrides (untracked).
+config-file = ?~/.config/ghostty/local

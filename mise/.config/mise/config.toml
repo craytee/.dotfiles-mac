@@ -1,0 +1,11 @@
+[tools]
+node          = "24.15.0"
+go            = "1.26.3"
+bun           = "1.4.3"
+task          = "3.51.1"
+golangci-lint = "2.12.2"
+
+[settings]
+lockfile = true
+jobs = 8
+hook_env.cache_ttl = "5s"

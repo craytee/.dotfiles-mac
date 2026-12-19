@@ -1,0 +1,35 @@
+command_timeout = 500
+scan_timeout = 10
+
+format = """
+$username\
+$hostname\
+$shlvl\
+$kubernetes\
+$directory\
+$git_branch\
+$git_commit\
+$git_state\
+$git_status\
+$docker_context\
+$nix_shell\
+$aws\
+$gcloud\
+$direnv\
+$custom\
+$sudo\
+$cmd_duration\
+$line_break\
+$jobs\
+$battery\
+$status\
+$container\
+$character"""
+
+[custom.default_branch]
+command = 'ref=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null) && printf "%s" "${ref#*/}"'
+require_repo = true
+when = true
+shell = ["bash", "--noprofile", "--norc"]
+style = "bold yellow"
+format = "[$output]($style) "

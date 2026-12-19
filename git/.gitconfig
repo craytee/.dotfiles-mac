@@ -1,0 +1,107 @@
+[core]
+	excludesfile = ~/.gitignore_global
+	pager = delta
+	untrackedCache = true
+	commitGraph = true
+
+[feature]
+	manyFiles = true
+
+[pull]
+	ff = only
+
+[fetch]
+	prune = true
+	pruneTags = true
+	parallel = 0
+	writeCommitGraph = true
+	fsckobjects = true
+
+[receive]
+	fsckObjects = true
+
+[transfer]
+	fsckobjects = true
+
+[gc]
+	writeCommitGraph = true
+
+[maintenance]
+	auto = true
+	strategy = incremental
+
+[rebase]
+	autosquash = true
+	autoStash = true
+	updateRefs = true
+
+[init]
+	defaultBranch = main
+
+[column]
+	ui = auto
+
+[branch]
+	sort = -committerdate
+
+[tag]
+	sort = -version:refname
+
+[alias]
+	undo  = reset HEAD~1 --soft
+	amend = commit --amend --no-edit
+	lg    = log --oneline --graph --decorate -20
+	dft   = -c diff.external=difft diff
+
+[commit]
+	verbose = true
+
+[diff]
+	colorMoved = default
+	algorithm = histogram
+	renames = copies
+	mnemonicPrefix = true
+
+[push]
+	autoSetupRemote = true
+	default = current
+
+[interactive]
+	diffFilter = delta --color-only
+
+[delta]
+	dark = true
+	navigate = true
+	side-by-side = true
+	line-numbers = true
+	syntax-theme = ansi
+	hyperlinks = true
+	minus-style = syntax "#3a2d3f"
+	minus-emph-style = syntax "#624256"
+	plus-style = syntax "#30383f"
+	plus-emph-style = syntax "#495c56"
+	line-numbers-minus-style = "#f38ba8"
+	line-numbers-plus-style = "#a6e3a1"
+	line-numbers-zero-style = "#6c7086"
+	line-numbers-left-style = "#6c7086"
+	line-numbers-right-style = "#6c7086"
+
+[rerere]
+	enabled = true
+	autoupdate = true
+
+[merge]
+	conflictstyle = zdiff3
+
+[credential "https://github.com"]
+	helper =
+	helper = !env PATH="/opt/homebrew/bin:$PATH" gh auth git-credential
+
+[credential "https://gist.github.com"]
+	helper =
+	helper = !env PATH="/opt/homebrew/bin:$PATH" gh auth git-credential
+
+# Machine-local identity & overrides ([user] name/email, signing key, proxies).
+# Untracked — stays local to this Mac.
+[include]
+	path = ~/.gitconfig.local

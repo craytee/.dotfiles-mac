@@ -1,0 +1,38 @@
+# Local-only history — sync and update checks are disabled; sync_address blocks accidental cloud login.
+auto_sync = false
+update_check = false
+sync_address = "http://localhost:0"
+
+search_mode = "fuzzy"
+filter_mode = "host"
+style = "compact"
+enter_accept = false
+
+# Must stay in sync with zsh/.zshrc _history_secrets.
+history_filter = [
+  "(?i)AKIA[0-9A-Z]{16}",
+  "(?i)api_key",
+  "(?i)apikey",
+  "(?i)authonly",
+  "(?i)authorization",
+  "(?i)aws_access_key_id",
+  "(?i)aws_secret_access_key",
+  "(?i)bearer",
+  "(?i)client[-_]secret",
+  "(?i)current_key",
+  "(?i)eyjrijoi",
+  "(?i)ghp_",
+  "(?i)github_pat_",
+  "(?i)hooks\\.slack\\.com",
+  "(?i)kubectl config set-credentials",
+  "(?i)pagerduty_",
+  "(?i)password",
+  "(?i)private_key",
+  "(?i)token",
+  "(?i)x-api-key",
+  "(?i)x-auth-key",
+  "(?i)xox[baprs]-",
+]
+
+[ui]
+columns = ["time", "command"]

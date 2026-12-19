@@ -1,0 +1,8 @@
+# Yank file path(s) to macOS clipboard while keeping yazi's internal yank register.
+[[mgr.prepend_keymap]]
+on   = "y"
+run  = [
+  ''' shell 'set -- %s; [ "$#" -gt 0 ] && printf "%%s\n" "$@" | pbcopy' ''',
+  "yank",
+]
+desc = "Copy file path(s) to clipboard + yazi yank register"

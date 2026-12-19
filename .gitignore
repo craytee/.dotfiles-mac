@@ -1,0 +1,8 @@
+.DS_Store
+*.zwc
+*.zwc.*
+*.local
+local
+mise.lock
+__pycache__/
+.ruff_cache/

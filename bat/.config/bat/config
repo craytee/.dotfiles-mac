@@ -1,0 +1,2 @@
+# Inherit the terminal's palette.
+--theme=ansi

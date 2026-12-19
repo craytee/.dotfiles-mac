@@ -1,0 +1,4 @@
+# Pinned git plugins installed by install.sh (tab-separated: rel_path, url, 40-char commit SHA)
+.fzf-tab	https://github.com/Aloxaf/fzf-tab	e394092c17277c84cb3d234917c4ac1073102ba6
+.tmux/plugins/tmux-resurrect	https://github.com/tmux-plugins/tmux-resurrect	cff343cf9e81983d3da0c8562b01616f12e8d548
+.tmux/plugins/tmux-continuum	https://github.com/tmux-plugins/tmux-continuum	0698e8f4b17d6454c71bf5212895ec055c578da0
