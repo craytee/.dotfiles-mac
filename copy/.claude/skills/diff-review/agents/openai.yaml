@@ -1,0 +1,4 @@
+# Agent-Skills harnesses (Codex CLI, ChatGPT): explicit $diff-review only. The
+# review fans out to several agents and must never start on its own.
+policy:
+  allow_implicit_invocation: false

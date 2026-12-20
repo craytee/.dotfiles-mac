@@ -10,7 +10,7 @@ lint:
     shellcheck -S warning install.sh macos-defaults.sh
     shfmt -i 2 -ci -d install.sh macos-defaults.sh
     for f in zsh/.zshenv zsh/.zprofile zsh/.zshrc zsh/.config/zsh/git-aliases.zsh; do zsh -n "$f"; done
-    ruff check --isolated --select E,F,W,B --ignore E501 tests/
+    ruff check --isolated --select E,F,W,B --ignore E501 tests/ scripts/
     taplo check --no-auto-config --no-schema
 
 check: lint fast

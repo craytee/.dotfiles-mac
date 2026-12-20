@@ -1,0 +1,4 @@
+# Mirrors disable-model-invocation: true in SKILL.md for Agent-Skills harnesses
+# (Codex CLI, ChatGPT): explicit $prune-comments-and-docs only, never implicit.
+policy:
+  allow_implicit_invocation: false

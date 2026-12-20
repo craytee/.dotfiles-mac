@@ -5,8 +5,10 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+import json
 
 try:
     import tomllib
@@ -14,8 +16,11 @@ except ModuleNotFoundError:
     tomllib = None
 
 ROOT = Path(__file__).resolve().parents[1]
-NON_PACKAGE_DIRS = {".git", "tests"}
+NON_PACKAGE_DIRS = {".git", "copy", "merge", "scripts", "tests"}
 HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
+
+sys.path.insert(0, str(ROOT / "scripts"))
+from merge_toml_keys import merge  # noqa: E402
 
 
 def tracked_files() -> list[Path]:
@@ -48,13 +53,11 @@ def parse_plugins() -> list[tuple[str, str, str]]:
 
 
 def normalize_rift_binding(chord: str, modifiers: dict[str, str]) -> str:
-    tokens: list[str] = []
-    for part in chord.split("+"):
-        token = part.strip()
-        if token in modifiers:
-            tokens.extend(p.strip() for p in modifiers[token].split("+") if p.strip())
-        elif token:
-            tokens.append(token)
+    # Mirrors rift: a combination expands only as the leading "<name> + " prefix.
+    head, sep, rest = chord.partition(" + ")
+    if sep and head in modifiers:
+        chord = f"{modifiers[head]} + {rest}"
+    tokens = [t.strip() for t in chord.split("+") if t.strip()]
     if not tokens:
         return ""
     key = tokens[-1].upper()
@@ -189,12 +192,20 @@ class RepoInvariantsTest(unittest.TestCase):
             norm = normalize_rift_binding(chord, modifiers)
             self.assertNotIn(norm, seen_keys, f"duplicate rift binding {norm}")
             seen_keys[norm] = chord
-            if isinstance(action, dict):
+            for step in action if isinstance(action, list) else [action]:
+                if not isinstance(step, dict):
+                    continue
                 for key in ("switch_to_workspace", "move_window_to_workspace"):
-                    if key in action:
-                        idx = action[key]
+                    if key in step:
+                        idx = step[key]
                         self.assertIsInstance(idx, int)
                         self.assertTrue(0 <= idx < len(names), f"{chord} {key}={idx} out of range")
+
+        self.assertEqual(
+            rift["settings"]["drag_drop"]["modifier"].lower(),
+            modifiers["super"].lower(),
+            "rift drag_drop.modifier must be the super modifier",
+        )
 
     def test_gitconfig_parses_and_theme_palette_stays_in_sync(self):
         res = subprocess.run(
@@ -229,6 +240,58 @@ class RepoInvariantsTest(unittest.TestCase):
             ("selected-bg", "surface1"),
         ]:
             self.assertIn(f"{token}:{palette[key]}", fzf_theme)
+
+
+class AgentConfigTest(unittest.TestCase):
+    def test_claude_md_imports_are_the_parts_codex_gets(self):
+        imports = [
+            line[len("@~/"):]
+            for line in (ROOT / "claude/.claude/CLAUDE.md").read_text().splitlines()
+            if line.startswith("@~/")
+        ]
+        m = re.search(r"^AGENTS_PARTS=\(([^)]+)\)", (ROOT / "install.sh").read_text(), re.M)
+        self.assertIsNotNone(m)
+        self.assertEqual(imports, m.group(1).split())
+
+    def test_claude_hooks_only_call_shipped_scripts(self):
+        settings = json.loads((ROOT / "claude/.claude/settings.json").read_text())
+        for groups in settings.get("hooks", {}).values():
+            for group in groups:
+                for hook in group["hooks"]:
+                    cmd = hook["command"].replace("$HOME/", "")
+                    shipped = [p for p in ROOT.glob(f"*/{cmd.split()[0]}") if p.is_file()]
+                    self.assertTrue(shipped, f"hook command not shipped by any package: {hook['command']}")
+
+
+class MergeTomlKeysTest(unittest.TestCase):
+    OWNED = 'model = "a"\n\n[agents]\nsub = "b"\n\n[new]\nx = 1\n'
+
+    def test_sets_owned_keys_and_keeps_app_state(self):
+        dest = 'model = "old"\nother = true\n\n[agents]\nsub = "old"\nkeep = 1\n\n[projects."/x"]\ntrust = "t"\n'
+        out = merge(self.OWNED, dest)
+        self.assertEqual(merge(self.OWNED, out), out, "merge must be idempotent")
+        if tomllib is not None:
+            data = tomllib.loads(out)
+            self.assertEqual(data["model"], "a")
+            self.assertIs(data["other"], True)
+            self.assertEqual(data["agents"], {"sub": "b", "keep": 1})
+            self.assertEqual(data["projects"]["/x"], {"trust": "t"})
+            self.assertEqual(data["new"], {"x": 1})
+
+    def test_empty_destination_gets_the_owned_file(self):
+        out = merge(self.OWNED, "")
+        self.assertTrue(out.startswith('model = "a"\n'))
+        self.assertEqual(merge(self.OWNED, out), out)
+
+    def test_multiline_values_are_not_mistaken_for_headers(self):
+        dest = 'args = [\n  ["x"],\n]\n\n[agents]\nsub = "old"\n'
+        out = merge(self.OWNED, dest)
+        self.assertIn('args = [\n  ["x"],\n]', out)
+        self.assertEqual(out.count("[agents]"), 1)
+
+    def test_refuses_to_replace_a_multiline_owned_value(self):
+        with self.assertRaises(ValueError):
+            merge(self.OWNED, 'model = """\nx\n"""\n')
 
 
 @unittest.skipUnless(shutil.which("zsh"), "needs zsh")

@@ -6,7 +6,14 @@ set -euo pipefail
 export HOMEBREW_NO_ANALYTICS=1
 
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-PACKAGES=(atuin bat ghostty git mise rift starship tmux uv yazi zsh)
+PACKAGES=(agents atuin bat claude ghostty git mise rift starship tmux uv yazi zsh)
+# copy/<src> is copied to ~/<dest>, not linked: Claude Code fails to load a symlinked ~/.claude/skills.
+COPIED=(.claude/skills:.claude/skills .claude/skills:.agents/skills .claude/workflows:.claude/workflows)
+# merge/<path> holds the keys we own in a TOML file its app also writes; the app keeps the rest.
+MERGED=(.codex/config.toml)
+# Codex reads one AGENTS.md and cannot import, so it gets the shared file plus the machine-local part.
+AGENTS_PARTS=(.config/agents/AGENTS.md .config/agents/local.md)
+AGENTS_RENDERED=.codex/AGENTS.md
 PLUGINS_FILE="$DOTFILES/plugins.tsv"
 IGNORE_RE='(\.DS_Store|mise\.lock|local|[^/]+\.(zwc(\.[^/]+)?|local))'
 
@@ -81,6 +88,16 @@ check_shadow_paths() {
   return "$found"
 }
 
+render_agents() {
+  local part present=()
+  for part in "${AGENTS_PARTS[@]}"; do
+    if [[ -f "$HOME/$part" ]]; then present+=("$HOME/$part"); fi
+  done
+  if [[ "${#present[@]}" -gt 0 ]]; then
+    awk 'FNR == 1 && NR > 1 { print "" } { print }' "${present[@]}"
+  fi
+}
+
 run_doctor() {
   local issues=0
 
@@ -112,6 +129,34 @@ run_doctor() {
     echo "[OK]   Stow symlinks (${#PACKAGES[@]} packages)"
   else
     issues=$((issues + link_issues))
+  fi
+
+  local pair csrc cdest cname mrel gen_issues=0
+  for pair in "${COPIED[@]}"; do
+    csrc="${pair%%:*}"
+    cdest="${pair#*:}"
+    for cname in "$DOTFILES/copy/$csrc"/*; do
+      cname="$(basename "$cname")"
+      if ! diff -rq "$DOTFILES/copy/$csrc/$cname" "$HOME/$cdest/$cname" >/dev/null 2>&1; then
+        echo "[FAIL] Copy differs or is missing: $HOME/$cdest/$cname (run: just apply)" >&2
+        gen_issues=$((gen_issues + 1))
+      fi
+    done
+  done
+  for mrel in "${MERGED[@]}"; do
+    if ! python3 "$DOTFILES/scripts/merge_toml_keys.py" "$DOTFILES/merge/$mrel" "$HOME/$mrel" --check; then
+      echo "[FAIL] Owned keys not set: $HOME/$mrel (run: just apply)" >&2
+      gen_issues=$((gen_issues + 1))
+    fi
+  done
+  if ! render_agents | cmp -s - "$HOME/$AGENTS_RENDERED"; then
+    echo "[FAIL] Stale or missing: $HOME/$AGENTS_RENDERED (run: just apply)" >&2
+    gen_issues=$((gen_issues + 1))
+  fi
+  if [[ "$gen_issues" -eq 0 ]]; then
+    echo "[OK]   Copied, merged and rendered files"
+  else
+    issues=$((issues + gen_issues))
   fi
 
   local rel_path url commit pdest current plugin_issues=0
@@ -311,6 +356,21 @@ else
   stow "${STOW_ARGS[@]}" "${PACKAGES[@]}"
 fi
 
+echo "==> Copying copy/ trees"
+for pair in "${COPIED[@]}"; do
+  csrc="${pair%%:*}"
+  cdest="${pair#*:}"
+  run mkdir -p "$HOME/$cdest"
+  for cpath in "$DOTFILES/copy/$csrc"/*; do
+    run rsync -a --delete "$cpath" "$HOME/$cdest/"
+  done
+done
+
+echo "==> Setting owned keys: ${MERGED[*]}"
+for mrel in "${MERGED[@]}"; do
+  run python3 "$DOTFILES/scripts/merge_toml_keys.py" "$DOTFILES/merge/$mrel" "$HOME/$mrel"
+done
+
 install_plugin() {
   local rel_path="$1" url="$2" commit="$3"
   local dest="$HOME/$rel_path"
@@ -383,6 +443,27 @@ if [[ ! -f "$HOME/.zshrc.local" ]]; then
 EOF
     echo "Created ~/.zshrc.local — add machine-specific shell settings there."
   fi
+fi
+
+if [[ ! -f "$HOME/.config/agents/local.md" ]]; then
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    echo "[dry-run] create stub ~/.config/agents/local.md"
+  else
+    cat <<'EOF' >"$HOME/.config/agents/local.md"
+<!-- Machine-local agent instructions (never committed to dotfiles), imported by ~/.claude/CLAUDE.md. -->
+EOF
+    echo "Created ~/.config/agents/local.md — add machine-specific agent instructions there."
+  fi
+fi
+
+echo "==> Rendering ~/$AGENTS_RENDERED"
+if [[ "$DRY_RUN" -eq 1 ]]; then
+  echo "[dry-run] concatenate ${AGENTS_PARTS[*]} into ~/$AGENTS_RENDERED"
+else
+  mkdir -p "$(dirname "$HOME/$AGENTS_RENDERED")"
+  # Never write through an old link: it could point back into this repo.
+  if [[ -L "$HOME/$AGENTS_RENDERED" ]]; then rm "$HOME/$AGENTS_RENDERED"; fi
+  render_agents >"$HOME/$AGENTS_RENDERED"
 fi
 
 check_shadow_paths || true

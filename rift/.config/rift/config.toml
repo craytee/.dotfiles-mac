@@ -1,12 +1,13 @@
-# rift — macOS tiling WM (github.com/acsandmann/rift)
+# rift — macOS tiling WM (github.com/acsandmann/rift), with Hyprland-style bindings.
 # Install & start: brew install acsandmann/tap/rift && rift service install && rift service start
+# Reference for every option: https://github.com/acsandmann/rift/blob/main/rift.default.toml
 
 [settings]
 animate = false
 animation_duration = 0.2
 animation_fps = 120.0
 
-focus_follows_mouse = false
+focus_follows_mouse = true
 mouse_follows_focus = true
 mouse_hides_on_focus = false
 
@@ -16,17 +17,16 @@ hot_reload = true
 default_disable = false
 
 [settings.layout]
-mode = "traditional"
+mode = "bsp"
 
-[settings.layout.stack]
-stack_offset = 30.0
-default_orientation = "perpendicular"
+[settings.layout.bsp]
+split_by_aspect_ratio = true
 
 [settings.layout.gaps.outer]
-top = 5
-left = 5
-bottom = 5
-right = 5
+top = 10
+left = 10
+bottom = 10
+right = 10
 
 [settings.layout.gaps.inner]
 horizontal = 5
@@ -35,123 +35,117 @@ vertical = 5
 [settings.window_snapping]
 drag_swap_fraction = 0.3
 
+[settings.drag_drop]
+enabled = true
+modifier = "alt"
+action1 = "move"
+action2 = "resize"
+
 [settings.ui.menu_bar]
 enabled = false
 
 [virtual_workspaces]
 enabled = true
-default_workspace_count = 25
+default_workspace_count = 21
 auto_assign_windows = true
 preserve_focus_per_workspace = true
 workspace_auto_back_and_forth = false
 prevent_wrapping = false
 workspace_names = [
-  "1", "2", "3", "4", "5", "6", "7", "8", "9",
-  "G", "I", "M", "N", "O", "P", "Q", "R", "S",
-  "T", "U", "V", "W", "X", "Y", "Z",
+  "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
+  "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
+  "M",
 ]
 workspace_rules = []
 
 app_rules = [
-  { app_id = "com.mitchellh.ghostty", workspace = "T" },
-  { app_id = "com.microsoft.VSCode", workspace = "2" },
-  { app_id = "com.spotify.client", workspace = "M" },
   { app_id = "com.google.Chrome", workspace = "1" },
-  { app_id = "com.insomnia.app", workspace = "U" },
-  { app_id = "io.beekeeperstudio.desktop", workspace = "U" },
-  { app_id = "com.electron.dockerdesktop", workspace = "U" },
+  { app_id = "com.microsoft.VSCode", workspace = "2" },
+  { app_id = "com.insomnia.app", workspace = "4" },
+  { app_id = "io.beekeeperstudio.desktop", workspace = "4" },
+  { app_id = "com.electron.dockerdesktop", workspace = "4" },
+  { app_id = "com.spotify.client", workspace = "M" },
 ]
 
+# super is Option, not Command: Cmd+C/V/Q/H/F/1-9 are copy, paste, quit, hide,
+# find and tab switching in every macOS app, and rift would swallow them.
+# The second workspace layer (11-20) is super + Ctrl.
 [modifier_combinations]
-mv = "Alt + Shift"
+super = "Alt"
 
 [keys]
-"Alt + Enter" = { exec = ["open", "-na", "Ghostty"] }
+"super + Q" = { exec = ["open", "-na", "Ghostty"] }
+"super + C" = "close_window"
+"super + V" = "toggle_window_floating"
+"super + F" = "toggle_fullscreen"
+"super + Ctrl + F" = "toggle_fullscreen_within_gaps"
+"super + Slash" = "toggle_orientation"
+"super + Tab" = "switch_to_last_workspace"
 
-# Layout toggles
-"Alt + Slash" = "toggle_orientation"
-"Alt + Comma" = "toggle_stack"
-"Alt + Space" = "toggle_window_floating"
-"Alt + F" = "toggle_fullscreen"
+"super + H" = { move_focus = "left" }
+"super + J" = { move_focus = "down" }
+"super + K" = { move_focus = "up" }
+"super + L" = { move_focus = "right" }
+"super + Shift + H" = { move_node = "left" }
+"super + Shift + J" = { move_node = "down" }
+"super + Shift + K" = { move_node = "up" }
+"super + Shift + L" = { move_node = "right" }
 
-# Focus / move
-"Alt + H" = { move_focus = "left" }
-"Alt + J" = { move_focus = "down" }
-"Alt + K" = { move_focus = "up" }
-"Alt + L" = { move_focus = "right" }
-"mv + H" = { move_node = "left" }
-"mv + J" = { move_node = "down" }
-"mv + K" = { move_node = "up" }
-"mv + L" = { move_node = "right" }
+"super + Shift + Minus" = { resize_window_shrink = "horizontal" }
+"super + Shift + Equal" = { resize_window_grow = "horizontal" }
+"super + Shift + BracketLeft" = { resize_window_shrink = "vertical" }
+"super + Shift + BracketRight" = { resize_window_grow = "vertical" }
 
-# Resize
-"mv + Minus" = "resize_window_shrink"
-"mv + Equal" = "resize_window_grow"
+"super + Ctrl + H" = { join_window = "left" }
+"super + Ctrl + J" = { join_window = "down" }
+"super + Ctrl + K" = { join_window = "up" }
+"super + Ctrl + L" = { join_window = "right" }
+"super + Ctrl + E" = "unjoin_windows"
 
-# Workspaces
-"Alt + 1" = { switch_to_workspace = 0 }
-"Alt + 2" = { switch_to_workspace = 1 }
-"Alt + 3" = { switch_to_workspace = 2 }
-"Alt + 4" = { switch_to_workspace = 3 }
-"Alt + 5" = { switch_to_workspace = 4 }
-"Alt + 6" = { switch_to_workspace = 5 }
-"Alt + 7" = { switch_to_workspace = 6 }
-"Alt + 8" = { switch_to_workspace = 7 }
-"Alt + 9" = { switch_to_workspace = 8 }
-"Alt + G" = { switch_to_workspace = 9 }
-"Alt + I" = { switch_to_workspace = 10 }
-"Alt + M" = { switch_to_workspace = 11 }
-"Alt + N" = { switch_to_workspace = 12 }
-"Alt + O" = { switch_to_workspace = 13 }
-"Alt + P" = { switch_to_workspace = 14 }
-"Alt + Q" = { switch_to_workspace = 15 }
-"Alt + R" = { switch_to_workspace = 16 }
-"Alt + S" = { switch_to_workspace = 17 }
-"Alt + T" = { switch_to_workspace = 18 }
-"Alt + U" = { switch_to_workspace = 19 }
-"Alt + V" = { switch_to_workspace = 20 }
-"Alt + W" = { switch_to_workspace = 21 }
-"Alt + X" = { switch_to_workspace = 22 }
-"Alt + Y" = { switch_to_workspace = 23 }
-"Alt + Z" = { switch_to_workspace = 24 }
+"super + 1" = { switch_to_workspace = 0 }
+"super + 2" = { switch_to_workspace = 1 }
+"super + 3" = { switch_to_workspace = 2 }
+"super + 4" = { switch_to_workspace = 3 }
+"super + 5" = { switch_to_workspace = 4 }
+"super + 6" = { switch_to_workspace = 5 }
+"super + 7" = { switch_to_workspace = 6 }
+"super + 8" = { switch_to_workspace = 7 }
+"super + 9" = { switch_to_workspace = 8 }
+"super + 0" = { switch_to_workspace = 9 }
+"super + Ctrl + 1" = { switch_to_workspace = 10 }
+"super + Ctrl + 2" = { switch_to_workspace = 11 }
+"super + Ctrl + 3" = { switch_to_workspace = 12 }
+"super + Ctrl + 4" = { switch_to_workspace = 13 }
+"super + Ctrl + 5" = { switch_to_workspace = 14 }
+"super + Ctrl + 6" = { switch_to_workspace = 15 }
+"super + Ctrl + 7" = { switch_to_workspace = 16 }
+"super + Ctrl + 8" = { switch_to_workspace = 17 }
+"super + Ctrl + 9" = { switch_to_workspace = 18 }
+"super + Ctrl + 0" = { switch_to_workspace = 19 }
+"super + M" = [{ switch_to_workspace = 20 }, { exec = ["open", "-a", "Spotify"] }]
 
-# Move window to workspace
-"mv + 1" = { move_window_to_workspace = 0 }
-"mv + 2" = { move_window_to_workspace = 1 }
-"mv + 3" = { move_window_to_workspace = 2 }
-"mv + 4" = { move_window_to_workspace = 3 }
-"mv + 5" = { move_window_to_workspace = 4 }
-"mv + 6" = { move_window_to_workspace = 5 }
-"mv + 7" = { move_window_to_workspace = 6 }
-"mv + 8" = { move_window_to_workspace = 7 }
-"mv + 9" = { move_window_to_workspace = 8 }
-"mv + G" = { move_window_to_workspace = 9 }
-"mv + I" = { move_window_to_workspace = 10 }
-"mv + M" = { move_window_to_workspace = 11 }
-"mv + N" = { move_window_to_workspace = 12 }
-"mv + O" = { move_window_to_workspace = 13 }
-"mv + P" = { move_window_to_workspace = 14 }
-"mv + Q" = { move_window_to_workspace = 15 }
-"mv + R" = { move_window_to_workspace = 16 }
-"mv + S" = { move_window_to_workspace = 17 }
-"mv + T" = { move_window_to_workspace = 18 }
-"mv + U" = { move_window_to_workspace = 19 }
-"mv + V" = { move_window_to_workspace = 20 }
-"mv + W" = { move_window_to_workspace = 21 }
-"mv + X" = { move_window_to_workspace = 22 }
-"mv + Y" = { move_window_to_workspace = 23 }
-"mv + Z" = { move_window_to_workspace = 24 }
+"super + Shift + 1" = { move_window_to_workspace = 0 }
+"super + Shift + 2" = { move_window_to_workspace = 1 }
+"super + Shift + 3" = { move_window_to_workspace = 2 }
+"super + Shift + 4" = { move_window_to_workspace = 3 }
+"super + Shift + 5" = { move_window_to_workspace = 4 }
+"super + Shift + 6" = { move_window_to_workspace = 5 }
+"super + Shift + 7" = { move_window_to_workspace = 6 }
+"super + Shift + 8" = { move_window_to_workspace = 7 }
+"super + Shift + 9" = { move_window_to_workspace = 8 }
+"super + Shift + 0" = { move_window_to_workspace = 9 }
+"super + Ctrl + Shift + 1" = { move_window_to_workspace = 10 }
+"super + Ctrl + Shift + 2" = { move_window_to_workspace = 11 }
+"super + Ctrl + Shift + 3" = { move_window_to_workspace = 12 }
+"super + Ctrl + Shift + 4" = { move_window_to_workspace = 13 }
+"super + Ctrl + Shift + 5" = { move_window_to_workspace = 14 }
+"super + Ctrl + Shift + 6" = { move_window_to_workspace = 15 }
+"super + Ctrl + Shift + 7" = { move_window_to_workspace = 16 }
+"super + Ctrl + Shift + 8" = { move_window_to_workspace = 17 }
+"super + Ctrl + Shift + 9" = { move_window_to_workspace = 18 }
+"super + Ctrl + Shift + 0" = { move_window_to_workspace = 19 }
+"super + Shift + M" = { move_window_to_workspace = 20 }
 
-"Alt + Tab" = "switch_to_last_workspace"
-
-# Service / join commands
-"Alt + Ctrl + Esc" = "reload_config"
-"Alt + Ctrl + E" = "unjoin_windows"
-"Alt + Ctrl + H" = { join_window = "left" }
-"Alt + Ctrl + J" = { join_window = "down" }
-"Alt + Ctrl + K" = { join_window = "up" }
-"Alt + Ctrl + L" = { join_window = "right" }
-
-# Displays
-"Alt + Ctrl + Left" = { move_window_to_display = { selector = "left" } }
-"Alt + Ctrl + Right" = { move_window_to_display = { selector = "right" } }
+"super + Ctrl + Escape" = "reload_config"
+"super + Ctrl + Left" = { move_window_to_display = { selector = "left" } }
+"super + Ctrl + Right" = { move_window_to_display = { selector = "right" } }
