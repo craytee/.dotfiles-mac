@@ -98,149 +98,154 @@ render_agents() {
   fi
 }
 
-run_doctor() {
-  local issues=0
+doctor_fail() {
+  echo "[FAIL] $1" >&2
+  DOCTOR_ISSUES=$((DOCTOR_ISSUES + 1))
+}
 
-  if [[ "$(uname -s)" == "Darwin" && "$NO_BREW" -eq 0 ]]; then
-    if ! command -v brew >/dev/null 2>&1; then
-      echo "[FAIL] Homebrew is not installed" >&2
-      issues=$((issues + 1))
-    elif ! brew bundle check --file="$DOTFILES/Brewfile" >/dev/null 2>&1; then
-      echo "[FAIL] Brewfile packages are missing (run: brew bundle --file=\"$DOTFILES/Brewfile\")" >&2
-      issues=$((issues + 1))
-    else
-      echo "[OK]   Brewfile packages"
-    fi
+check_doctor_brew() {
+  [[ "$(uname -s)" == "Darwin" && "$NO_BREW" -eq 0 ]] || return 0
+  if ! command -v brew >/dev/null 2>&1; then
+    doctor_fail "Homebrew is not installed"
+  elif ! brew bundle check --file="$DOTFILES/Brewfile" >/dev/null 2>&1; then
+    doctor_fail "Brewfile packages are missing (run: brew bundle --file=\"$DOTFILES/Brewfile\")"
+  else
+    echo "[OK]   Brewfile packages"
   fi
+}
 
-  local pkg src rel dest resolved link_issues=0
+check_doctor_links() {
+  local before="$DOCTOR_ISSUES" pkg src rel dest resolved
   for pkg in "${PACKAGES[@]}"; do
     while IFS= read -r -d '' src; do
       rel="${src#"$DOTFILES/$pkg/"}"
       dest="$HOME/$rel"
       resolved="$(readlink -f "$dest" 2>/dev/null || true)"
       if [[ ! -L "$dest" || "$resolved" != "$src" ]]; then
-        echo "[FAIL] Not linked: $dest -> $src" >&2
-        link_issues=$((link_issues + 1))
+        doctor_fail "Not linked: $dest -> $src"
       fi
     done < <(find_package_files "$pkg")
   done
-  if [[ "$link_issues" -eq 0 ]]; then
+  if [[ "$DOCTOR_ISSUES" -eq "$before" ]]; then
     echo "[OK]   Stow symlinks (${#PACKAGES[@]} packages)"
-  else
-    issues=$((issues + link_issues))
   fi
+}
 
-  local pair csrc cdest cname mrel gen_issues=0
+check_doctor_generated() {
+  local before="$DOCTOR_ISSUES" pair csrc cdest cname mrel
   for pair in "${COPIED[@]}"; do
     csrc="${pair%%:*}"
     cdest="${pair#*:}"
     for cname in "$DOTFILES/copy/$csrc"/*; do
       cname="$(basename "$cname")"
       if ! diff -rq "$DOTFILES/copy/$csrc/$cname" "$HOME/$cdest/$cname" >/dev/null 2>&1; then
-        echo "[FAIL] Copy differs or is missing: $HOME/$cdest/$cname (run: just apply)" >&2
-        gen_issues=$((gen_issues + 1))
+        doctor_fail "Copy differs or is missing: $HOME/$cdest/$cname (run: just apply)"
       fi
     done
   done
   for mrel in "${MERGED[@]}"; do
     if ! python3 "$DOTFILES/scripts/merge_toml_keys.py" "$DOTFILES/merge/$mrel" "$HOME/$mrel" --check; then
-      echo "[FAIL] Owned keys not set: $HOME/$mrel (run: just apply)" >&2
-      gen_issues=$((gen_issues + 1))
+      doctor_fail "Owned keys not set: $HOME/$mrel (run: just apply)"
     fi
   done
   if ! render_agents | cmp -s - "$HOME/$AGENTS_RENDERED"; then
-    echo "[FAIL] Stale or missing: $HOME/$AGENTS_RENDERED (run: just apply)" >&2
-    gen_issues=$((gen_issues + 1))
+    doctor_fail "Stale or missing: $HOME/$AGENTS_RENDERED (run: just apply)"
   fi
-  if [[ "$gen_issues" -eq 0 ]]; then
+  if [[ "$DOCTOR_ISSUES" -eq "$before" ]]; then
     echo "[OK]   Copied, merged and rendered files"
-  else
-    issues=$((issues + gen_issues))
   fi
+}
 
-  local rel_path url commit pdest current plugin_issues=0
+check_doctor_plugins() {
+  local before="$DOCTOR_ISSUES" rel_path url commit pdest current
   while IFS=$'\t' read -r rel_path url commit <&3 || [[ -n "$rel_path" ]]; do
     [[ -z "$rel_path" || "$rel_path" == \#* ]] && continue
     pdest="$HOME/$rel_path"
     if [[ ! -e "$pdest/.git" ]]; then
-      echo "[FAIL] Missing plugin: $pdest ($url)" >&2
-      plugin_issues=$((plugin_issues + 1))
+      doctor_fail "Missing plugin: $pdest ($url)"
       continue
     fi
     current="$(git -C "$pdest" rev-parse HEAD 2>/dev/null || true)"
     if [[ "$current" != "$commit" ]]; then
-      echo "[FAIL] Plugin commit drift: $pdest (have ${current:-none}, want $commit)" >&2
-      plugin_issues=$((plugin_issues + 1))
+      doctor_fail "Plugin commit drift: $pdest (have ${current:-none}, want $commit)"
     elif [[ -n "$(git -C "$pdest" status --porcelain)" ]]; then
-      echo "[FAIL] Dirty plugin checkout: $pdest" >&2
-      plugin_issues=$((plugin_issues + 1))
+      doctor_fail "Dirty plugin checkout: $pdest"
     fi
   done 3<"$PLUGINS_FILE"
-  if [[ "$plugin_issues" -eq 0 ]]; then
+  if [[ "$DOCTOR_ISSUES" -eq "$before" ]]; then
     echo "[OK]   Pinned plugins"
-  else
-    issues=$((issues + plugin_issues))
   fi
+}
 
+check_doctor_gitconfig() {
   if [[ ! -f "$HOME/.gitconfig.local" ]]; then
-    echo "[FAIL] Missing ~/.gitconfig.local" >&2
-    issues=$((issues + 1))
+    doctor_fail "Missing ~/.gitconfig.local"
   elif ! git config --file "$HOME/.gitconfig.local" --list >/dev/null 2>&1; then
-    echo "[FAIL] Syntax error in ~/.gitconfig.local" >&2
-    issues=$((issues + 1))
+    doctor_fail "Syntax error in ~/.gitconfig.local"
   elif [[ -n "$(git config --includes --file "$HOME/.gitconfig.local" --get user.name 2>/dev/null || true)" && -n "$(git config --includes --file "$HOME/.gitconfig.local" --get user.email 2>/dev/null || true)" ]] ||
     grep -qiE '^[[:space:]]*\[includeIf[[:space:]]' "$HOME/.gitconfig.local"; then
     echo "[OK]   ~/.gitconfig.local identity"
   else
-    echo "[FAIL] Set user.name and user.email in ~/.gitconfig.local" >&2
-    issues=$((issues + 1))
+    doctor_fail "Set user.name and user.email in ~/.gitconfig.local"
   fi
+}
 
-  local zlocal zlocal_issues=0
+check_doctor_zsh_local() {
+  local before="$DOCTOR_ISSUES" zlocal
   if command -v zsh >/dev/null 2>&1; then
     for zlocal in "$HOME/.zshenv.local" "$HOME/.zshrc.local"; do
       if [[ -f "$zlocal" ]] && ! zsh -fn "$zlocal" >/dev/null 2>&1; then
-        echo "[FAIL] Syntax error in $zlocal" >&2
-        zlocal_issues=$((zlocal_issues + 1))
+        doctor_fail "Syntax error in $zlocal"
       fi
     done
   fi
-  if [[ "$zlocal_issues" -eq 0 ]]; then
+  if [[ "$DOCTOR_ISSUES" -eq "$before" ]]; then
     echo "[OK]   Local zsh overrides"
+  fi
+}
+
+check_doctor_mise() {
+  [[ "$(uname -s)" == "Darwin" && "$NO_BREW" -eq 0 ]] && command -v mise >/dev/null 2>&1 || return 0
+  local mise_out
+  if ! mise_out="$(mise -C "$HOME" ls --global --missing 2>&1)"; then
+    doctor_fail "mise global config failed check: $mise_out"
+  elif [[ -n "$mise_out" ]]; then
+    doctor_fail "Missing mise tools (run: mise install)"
   else
-    issues=$((issues + zlocal_issues))
+    echo "[OK]   mise global tools"
   fi
+}
 
-  if [[ "$(uname -s)" == "Darwin" && "$NO_BREW" -eq 0 ]] && command -v mise >/dev/null 2>&1; then
-    local mise_out
-    if ! mise_out="$(mise -C "$HOME" ls --global --missing 2>&1)"; then
-      echo "[FAIL] mise global config failed check: $mise_out" >&2
-      issues=$((issues + 1))
-    elif [[ -n "$mise_out" ]]; then
-      echo "[FAIL] Missing mise tools (run: mise install)" >&2
-      issues=$((issues + 1))
-    else
-      echo "[OK]   mise global tools"
-    fi
-  fi
-
+check_doctor_shadows() {
   if check_shadow_paths; then
     echo "[OK]   No shadowing legacy config paths"
   else
-    issues=$((issues + 1))
+    DOCTOR_ISSUES=$((DOCTOR_ISSUES + 1))
   fi
+}
 
-  if [[ "$(uname -s)" == "Darwin" ]] && command -v rift >/dev/null 2>&1; then
-    if pgrep -x rift >/dev/null 2>&1; then
-      echo "[OK]   Rift service"
-    else
-      echo "[INFO] Rift is not running (run: rift service install && rift service start)"
-    fi
+check_doctor_rift() {
+  [[ "$(uname -s)" == "Darwin" ]] && command -v rift >/dev/null 2>&1 || return 0
+  if pgrep -x rift >/dev/null 2>&1; then
+    echo "[OK]   Rift service"
+  else
+    echo "[INFO] Rift is not running (run: rift service install && rift service start)"
   fi
+}
 
-  if [[ "$issues" -gt 0 ]]; then
-    echo "Doctor found $issues issue(s)." >&2
+run_doctor() {
+  DOCTOR_ISSUES=0
+  check_doctor_brew
+  check_doctor_links
+  check_doctor_generated
+  check_doctor_plugins
+  check_doctor_gitconfig
+  check_doctor_zsh_local
+  check_doctor_mise
+  check_doctor_shadows
+  check_doctor_rift
+  if [[ "$DOCTOR_ISSUES" -gt 0 ]]; then
+    echo "Doctor found $DOCTOR_ISSUES issue(s)." >&2
     return 1
   fi
   echo "Doctor passed."

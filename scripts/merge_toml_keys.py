@@ -65,31 +65,56 @@ def owned_entries(text: str) -> list[tuple[str | None, str, str]]:
     return entries
 
 
-def merge(owned_text: str, dest_text: str) -> str:
-    entries = owned_entries(owned_text)
-    secs = sections(dest_text)
+def strip_section_keys(lines: list[str], keys: set[str], sec_name: str | None) -> list[str]:
+    kept = []
+    for line in lines:
+        m = KEY_RE.match(line)
+        key = unquote(m.group(1)) if m else None
+        if m and key in keys:
+            if opens_multiline(m.group(2)):
+                raise ValueError(f"cannot replace multi-line value of {key!r} in [{sec_name}]")
+            continue
+        kept.append(line)
+    return kept
+
+
+def remove_owned_keys(
+    secs: list[tuple[str | None, list[str]]],
+    entries: list[tuple[str | None, str, str]],
+) -> None:
+    by_section: dict[str | None, set[str]] = {}
     for name, key, _ in entries:
-        for sec_name, lines in secs:
-            if sec_name != name:
-                continue
-            kept = []
-            for line in lines:
-                m = KEY_RE.match(line)
-                if m and unquote(m.group(1)) == key:
-                    if opens_multiline(m.group(2)):
-                        raise ValueError(f"cannot replace multi-line value of {key!r} in [{name}]")
-                    continue
-                kept.append(line)
-            lines[:] = kept
+        by_section.setdefault(name, set()).add(key)
+    for sec_name, lines in secs:
+        keys = by_section.get(sec_name)
+        if keys:
+            lines[:] = strip_section_keys(lines, keys, sec_name)
+
+
+def insert_owned_entries(
+    secs: list[tuple[str | None, list[str]]],
+    entries: list[tuple[str | None, str, str]],
+) -> None:
+    by_name: dict[str | None, list[str]] = {}
+    for sec_name, lines in secs:
+        by_name.setdefault(sec_name, lines)
     for name, _, line in entries:
-        target = next((lines for sec_name, lines in secs if sec_name == name), None)
+        target = by_name.get(name)
         if target is None:
             target = [f"[{name}]"]
             secs.append((name, target))
+            by_name[name] = target
         end = len(target)
         while end > (1 if name else 0) and not target[end - 1].strip():
             end -= 1
         target.insert(end, line)
+
+
+def merge(owned_text: str, dest_text: str) -> str:
+    entries = owned_entries(owned_text)
+    secs = sections(dest_text)
+    remove_owned_keys(secs, entries)
+    insert_owned_entries(secs, entries)
     chunks = []
     for _, lines in secs:
         while lines and not lines[-1].strip():

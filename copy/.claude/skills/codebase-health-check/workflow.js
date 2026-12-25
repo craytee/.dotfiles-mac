@@ -303,13 +303,13 @@ const packGroups = (groups, maxAgents) => {
   for (let i = 0; i < sorted.length; i += per) packed.push(sorted.slice(i, i + per).flat())
   return packed
 }
-let verifierAgents = 0
-async function verifyGroups(candidates) {
-  const jobs = []
-  for (const part of [
+const planVerifyJobs = candidates => {
+  const tiers = [
     { name: "judgment", model: "opus", effort: "xhigh", cands: candidates.filter(c => JUDGMENT_LENSES[c.lens]) },
     { name: "mechanical", model: "sonnet", effort: "high", cands: candidates.filter(c => !JUDGMENT_LENSES[c.lens]) },
-  ]) {
+  ]
+  const jobs = []
+  for (const part of tiers) {
     if (part.cands.length === 0) continue
     const byFile = Object.create(null)
     for (const c of part.cands) (byFile[c.file] ||= []).push(c)
@@ -319,21 +319,27 @@ async function verifyGroups(candidates) {
     if (groups.length < fileGroups.length) log("verify(" + part.name + "): packed " + fileGroups.length + " file groups into " + groups.length + " agents (budget " + partBudget + ")")
     for (const g of groups) jobs.push({ g, model: part.model, effort: part.effort })
   }
+  return jobs
+}
+const verifyOneGroup = async ({ g, model, effort }) => {
+  const short = (g[0].file.split("/").pop() || g[0].file) + (g.some(c => c.file !== g[0].file) ? "+" : "")
+  const r = await agent(GROUP_VERIFIER_PROMPT(g), { label: "verify:" + short + "(" + g.length + ")", phase: "Verify", schema: GROUP_VERDICT_SCHEMA, model, effort })
+  if (!r) return []
+  const byIdx = {}
+  for (const v of r.verdicts) if (inBounds(v.index, g.length)) byIdx[v.index] = v
+  return g.flatMap((c, i) => {
+    const v = byIdx[i]
+    if (!v) return []
+    const file = v.correctedFile ? canonFile(v.correctedFile) : c.file
+    const line = v.correctedLine != null ? v.correctedLine : c.line
+    return [{ ...c, file, line, verdict: v.verdict, impact: v.impact, evidence: v.evidence, refutedReason: v.refutedReason }]
+  })
+}
+let verifierAgents = 0
+async function verifyGroups(candidates) {
+  const jobs = planVerifyJobs(candidates)
   verifierAgents += jobs.length
-  const out = await parallel(jobs.map(({ g, model, effort }) => async () => {
-    const short = (g[0].file.split("/").pop() || g[0].file) + (g.some(c => c.file !== g[0].file) ? "+" : "")
-    const r = await agent(GROUP_VERIFIER_PROMPT(g), { label: "verify:" + short + "(" + g.length + ")", phase: "Verify", schema: GROUP_VERDICT_SCHEMA, model, effort })
-    if (!r) return []
-    const byIdx = {}
-    for (const v of r.verdicts) if (inBounds(v.index, g.length)) byIdx[v.index] = v
-    return g.flatMap((c, i) => {
-      const v = byIdx[i]
-      if (!v) return []
-      const file = v.correctedFile ? canonFile(v.correctedFile) : c.file
-      const line = v.correctedLine != null ? v.correctedLine : c.line
-      return [{ ...c, file, line, verdict: v.verdict, impact: v.impact, evidence: v.evidence, refutedReason: v.refutedReason }]
-    })
-  }))
+  const out = await parallel(jobs.map(job => () => verifyOneGroup(job)))
   return out.filter(Boolean).flat()
 }
 
